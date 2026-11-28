@@ -716,6 +716,7 @@ function initAuth(){
   openAuth=()=>{setMode("in");dlg.showModal()};
   $("authSwitch").addEventListener("click",()=>setMode(authMode==="in"?"up":"in"));
   $("authClose").addEventListener("click",()=>dlg.close());
+  window.abrirContribuicao=p=>{if(!me){needLogin("Entre para informar um preço.");return}window.ctProd=p.dbId;$("ctForm").reset();$("ctMsg").textContent="";const h=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);$("ctDate").max=h;$("ctDate").value=h;$("ctDlg").showModal()};
   $("authForm").addEventListener("submit",async e=>{
     e.preventDefault();const email=$("authEmail").value.trim(),password=$("authPass").value,msg=$("authMsg");msg.textContent="Aguarde...";
     if(authMode==="up"&&!$("authConsent").checked){msg.textContent="Para criar a conta, marque a aceitação da Política de Privacidade e dos Termos de Uso.";return}

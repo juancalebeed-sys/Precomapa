@@ -384,6 +384,7 @@ dialog input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--li
 <button id="authSubmit" class="primary" type="submit">Entrar</button>
 <div style="display:flex;justify-content:space-between;margin-top:6px"><button id="authSwitch" type="button" class="linkbtn">Ainda não tenho conta</button><button id="authClose" type="button" class="linkbtn">Fechar</button></div>
 </form></dialog>
+  <dialog id="ctDlg" aria-labelledby="ctTitle"><form id="ctForm"><h2 id="ctTitle" style="font-size:1.25rem;font-weight:650">Informar preço</h2><p class="muted" style="margin-top:4px">Conte o preço que você viu. A contribuição aparece depois de revisada.</p><label>Valor (R$)<input id="ctValue" type="number" inputmode="decimal" step="0.01" min="0.01" max="999999" required></label><label>Local (loja, posto ou cidade)<input id="ctPlace" type="text" maxlength="120" required></label><label>Data em que viu<input id="ctDate" type="date" required></label><label>Link do comprovante (opcional)<input id="ctProof" type="url" maxlength="300" placeholder="https://"></label><p id="ctMsg" role="status" class="muted" style="min-height:1.4em;margin-top:10px"></p><button class="primary" type="submit">Enviar</button><div style="display:flex;justify-content:flex-end;margin-top:6px"><button id="ctClose" type="button" class="linkbtn">Cancelar</button></div></form></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>

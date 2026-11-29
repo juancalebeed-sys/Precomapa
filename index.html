@@ -843,7 +843,7 @@ function renderAccount(){
   const b=$("accountBody");
   if(!me){b.innerHTML=loginBox("Entre na sua conta para ver e gerenciar seus dados.");return}
   b.innerHTML=`<div class="card"><p><b>E-mail da conta:</b> ${me.email}</p>
-  <p class="muted" style="margin-top:6px">Guardamos seu e-mail, seus favoritos e os itens da sua lista de compras. Mais detalhes na <a href="#" data-go="privacy" style="text-decoration:underline">Política de Privacidade</a>.</p>
+    <p class="muted" style="margin-top:6px">Guardamos seu e-mail, seus favoritos, os itens da sua lista de compras e as contribuições de preço que você enviar. Mais detalhes na <a href="#" data-go="privacy" style="text-decoration:underline">Política de Privacidade</a>.</p>
     <div class="actions"><button class="btn" type="button" data-export>Baixar meus dados</button><button class="btn" type="button" data-signout>Sair</button><button class="btn danger" type="button" data-delete>Excluir minha conta</button></div></div><div class="card" style="margin-top:12px"><h3 style="font-size:1.0625rem;font-weight:650">Minhas contribuições</h3><div id="myContribsList" class="muted" style="margin-top:8px">Carregando...</div></div>`;window.loadMyContribs&&window.loadMyContribs();
 }
 function exportData(){

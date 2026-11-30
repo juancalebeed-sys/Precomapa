@@ -1,0 +1,33 @@
+name: Atualizar precos SINAPI
+on:
+  schedule:
+    - cron: '30 12 8-20 * *'
+  workflow_dispatch:
+    inputs:
+      gravar:
+        description: 'Gravar no Supabase? (sim ou nao)'
+        default: 'nao'
+      meses:
+        description: 'Meses AAAA-MM separados por virgula (vazio = ultimos 3)'
+        default: ''
+      forcar:
+        description: 'Reimportar mesmo se o mes ja existir? (sim ou nao)'
+        default: 'nao'
+permissions:
+  contents: read
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install xlsx@0.18.5 --no-save
+      - run: node scripts/importar-sinapi.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          GRAVAR: ${{ github.event_name == 'schedule' && 'sim' || inputs.gravar }}
+          MESES: ${{ inputs.meses }}
+          FORCAR: ${{ inputs.forcar }}

@@ -1,7 +1,7 @@
 name: Atualizar precos SINAPI
 on:
-  schedule:
-    - cron: '30 12 8-20 * *'
+  # Agendamento desativado: a Caixa bloqueia o download automatico (302 em laco).
+  # Rotina mensal: baixar o zip no Chrome e rodar sinapi.sh no Termux.
   workflow_dispatch:
     inputs:
       gravar:

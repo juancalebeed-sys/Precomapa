@@ -2,7 +2,12 @@ import * as XLSX from 'xlsx';
 import { writeFileSync } from 'node:fs';
 
 const PAGE = 'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas';
-const HEAD = { 'User-Agent': 'Mozilla/5.0 (compatible; PrecoMapaBot/1.0; +https://precomapa.vercel.app)' };
+const BASE_ARQ = 'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/';
+const UAS = [
+  'Mozilla/5.0 (compatible; PrecoMapaBot/1.0; +https://precomapa.vercel.app)',
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+];
+const HEAD = { 'User-Agent': UAS[0] };
 const GRAVAR = process.env.GRAVAR === 'sim';
 const SB = (() => { try { return new URL(process.env.SUPABASE_URL || '').origin; } catch { return ''; } })();
 const KEY = process.env.SUPABASE_SERVICE_KEY || '';
@@ -24,6 +29,9 @@ const num = (v) => {
   const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
   return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : null;
 };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d, sep) => `${d.getUTCFullYear()}${sep}${pad(d.getUTCMonth() + 1)}${sep}${pad(d.getUTCDate())}`;
 
 const H = { apikey: KEY, 'Content-Type': 'application/json' };
 if (KEY.startsWith('eyJ')) H.Authorization = `Bearer ${KEY}`;
@@ -56,16 +64,75 @@ for (const l of locs) {
   if (l.level === 'municipio') mapa['municipio|' + norm(l.name) + '|' + String(l.uf).trim()] = l.id;
 }
 
-const html = await (await fetch(PAGE, { headers: HEAD })).text();
-const arquivos = [...new Set([...html.matchAll(/href=["']([^"']+?\.xlsx[^"']*)["']/gi)].map((m) => new URL(m[1], PAGE).href))]
-  .map((u) => {
-        const m = u.match(/resumo_semanal_lpc_\d{4}[-_]\d{2}[-_]\d{2}[-_](\d{4})[-_](\d{2})[-_](\d{2})\.xlsx/i);
-    return m ? { u, fim: `${m[1]}-${m[2]}-${m[3]}` } : null;
-  })
-  .filter(Boolean)
-  .sort((a, b) => b.fim.localeCompare(a.fim))
-  .slice(0, QTD);
-if (!arquivos.length) throw new Error('Nenhuma planilha resumo_semanal encontrada');
+// ---- 1) Procura os arquivos na pagina da ANP (ate 4 tentativas, alternando o User-Agent) ----
+function filtrar(links) {
+  return links
+    .map((u) => {
+      const m = u.match(/resumo_semanal_lpc_\d{4}[-_]\d{2}[-_]\d{2}[-_](\d{4})[-_](\d{2})[-_](\d{2})\.xlsx/i);
+      return m ? { u, fim: `${m[1]}-${m[2]}-${m[3]}` } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.fim.localeCompare(a.fim))
+    .slice(0, QTD);
+}
+
+async function listarPelaPagina() {
+  for (let t = 0; t < 4; t++) {
+    try {
+      const r = await fetch(PAGE, { headers: { 'User-Agent': UAS[t % 2], 'Accept-Language': 'pt-BR,pt;q=0.9' } });
+      const html = await r.text();
+      const links = [...new Set([...html.matchAll(/href=["']([^"']+?\.xlsx[^"']*)["']/gi)].map((m) => new URL(m[1], PAGE).href))];
+      const achados = filtrar(links);
+      console.log(`Pagina, tentativa ${t + 1}: HTTP ${r.status}, server=${r.headers.get('server')}, ${html.length} bytes, ${links.length} links .xlsx, ${achados.length} resumo_semanal`);
+      if (achados.length) return achados;
+      if (links.length) console.log('  Links .xlsx vistos:', links.slice(0, 6).map((u) => u.split('/').pop()).join(' | '));
+      else console.log('  Inicio da resposta:', html.replace(/\s+/g, ' ').slice(0, 200));
+    } catch (e) {
+      console.log(`Pagina, tentativa ${t + 1}: erro ${e.message}`);
+    }
+    await sleep(5000 * (t + 1));
+  }
+  return [];
+}
+
+// ---- 2) Plano B: monta o endereco pela data (semanas de domingo a sabado) ----
+async function listarPorData() {
+  const h = new Date();
+  const sab = new Date(Date.UTC(h.getUTCFullYear(), h.getUTCMonth(), h.getUTCDate()));
+  sab.setUTCDate(sab.getUTCDate() - ((sab.getUTCDay() + 1) % 7));
+  const achados = [];
+  for (let w = 0; w < 5 && achados.length < QTD; w++) {
+    const fim = new Date(sab.getTime() - w * 7 * 864e5);
+    const ini = new Date(fim.getTime() - 6 * 864e5);
+    const nomes = [`${ymd(ini, '_')}-${ymd(fim, '_')}`, `${ymd(ini, '_')}_${ymd(fim, '-')}`, `${ymd(ini, '-')}_${ymd(fim, '-')}`];
+    const anos = [...new Set([fim.getUTCFullYear(), ini.getUTCFullYear()])];
+    let ok = false;
+    for (const ano of anos) {
+      for (const nome of nomes) {
+        if (ok) break;
+        const u = `${BASE_ARQ}${ano}/resumo_semanal_lpc_${nome}.xlsx`;
+        try {
+          const r = await fetch(u, { headers: HEAD });
+          if (!r.ok) continue;
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (buf.length > 1000 && buf.slice(0, 2).toString() === 'PK') {
+            achados.push({ u, fim: ymd(fim, '-'), buf });
+            console.log('  Encontrado pelo endereco montado:', u.split('/').pop());
+            ok = true;
+          }
+        } catch { /* tenta a proxima variacao */ }
+      }
+    }
+  }
+  return achados;
+}
+
+let arquivos = await listarPelaPagina();
+if (!arquivos.length) {
+  console.log('\nA pagina nao trouxe planilhas. Tentando enderecos montados pela data...');
+  arquivos = await listarPorData();
+}
+if (!arquivos.length) throw new Error('Nenhuma planilha resumo_semanal encontrada (veja as linhas "Pagina, tentativa" acima)');
 
 const registros = new Map();
 const semfim = new Set();
@@ -74,9 +141,13 @@ let lidas = 0, ultimaSemana = '';
 
 for (const arq of arquivos) {
   console.log('\nArquivo:', arq.u);
-  const f = await fetch(arq.u, { headers: HEAD });
-  if (!f.ok) throw new Error('Download falhou: ' + f.status);
-  const wb = XLSX.read(Buffer.from(await f.arrayBuffer()), { type: 'buffer' });
+  let dados = arq.buf;
+  if (!dados) {
+    const f = await fetch(arq.u, { headers: HEAD });
+    if (!f.ok) throw new Error('Download falhou: ' + f.status);
+    dados = Buffer.from(await f.arrayBuffer());
+  }
+  const wb = XLSX.read(dados, { type: 'buffer' });
 
   for (const nome of wb.SheetNames) {
     const n = norm(nome);
@@ -152,4 +223,4 @@ if (GRAVAR) {
         message: 'Semana ate ' + ultimaSemana }) });
   } catch (e) { console.log('Aviso: nao consegui registrar em import_logs:', e.message); }
   writeFileSync('dados-status.json', JSON.stringify({ ultima_semana: ultimaSemana }) + '\n');
-                   }
+        }

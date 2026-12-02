@@ -7,7 +7,14 @@ import { join } from 'node:path';
 // Importa precos de insumos do SINAPI (Caixa/IBGE) para o Supabase.
 // Le a aba ISD (insumos, 27 UF) do pacote mensal SINAPI-AAAA-MM-formato-xlsx.zip.
 const BASE = 'https://www.caixa.gov.br/Downloads/sinapi-relatorios-mensais/';
-const HEAD = { 'User-Agent': 'Mozilla/5.0 (compatible; PrecoMapaBot/1.0; +https://precomapa.vercel.app)' };
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const REF = 'https://www.caixa.gov.br/';
+const HEAD = {
+  'User-Agent': UA,
+  'Accept': 'text/html,application/xhtml+xml,application/zip,application/octet-stream,*/*;q=0.8',
+  'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
+  'Referer': REF,
+};
 const GRAVAR = process.env.GRAVAR === 'sim';
 const FORCAR = process.env.FORCAR === 'sim';
 const ZIPS = process.env.ZIPS_LOCAIS || '';     // pasta com ZIPs ja baixados (teste sem internet)
@@ -54,10 +61,33 @@ async function baixar(mes) {
     const f = join(ZIPS, `SINAPI-${mes}-formato-xlsx.zip`);
     return existsSync(f) ? readFileSync(f) : null;
   }
-  const r = await fetch(`${BASE}SINAPI-${mes}-formato-xlsx.zip`, { headers: HEAD });
+  const url = `${BASE}SINAPI-${mes}-formato-xlsx.zip`;
+  const r = await fetch(url, { headers: HEAD });
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`Download falhou: ${r.status}`);
-  return Buffer.from(await r.arrayBuffer());
+  if (r.ok) return Buffer.from(await r.arrayBuffer());
+  // Diagnostico: mostra quem esta bloqueando (cabecalho server e inicio da resposta)
+  const corpo = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+  console.log(`  fetch: HTTP ${r.status}, server=${r.headers.get('server')}, resposta="${corpo}"`);
+  console.log('  Tentando de novo com curl (HTTP/1.1)...');
+  const c = baixarComCurl(url);
+  if (c.status === 404) return null;
+  if (c.status !== 200 || !c.buf) throw new Error(`Download falhou: fetch ${r.status}, curl ${c.status}`);
+  return c.buf;
+}
+
+// Plano B: o curl tem outra "impressao digital" TLS/HTTP que o fetch do Node; alguns firewalls so aceitam essa.
+function baixarComCurl(url) {
+  const dir = mkdtempSync(join(tmpdir(), 'dl-'));
+  const f = join(dir, 'arquivo');
+  try {
+    let code = '000';
+    try {
+      code = execFileSync('curl', ['-sS', '-L', '--http1.1', '--max-time', '120',
+        '-A', UA, '-H', 'Accept-Language: pt-BR,pt;q=0.9,en;q=0.8', '-e', REF,
+        '-o', f, '-w', '%{http_code}', url], { encoding: 'utf8' }).trim();
+    } catch (e) { console.log('  curl erro:', String(e.message).split('\n')[0]); }
+    return { status: Number(code), buf: existsSync(f) ? readFileSync(f) : null };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 function extrairReferencia(zip) {

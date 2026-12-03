@@ -1,8 +1,16 @@
 import * as XLSX from 'xlsx';
 import { writeFileSync } from 'node:fs';
 
-const PAGE = 'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas';
-const BASE_ARQ = 'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/';
+const PAGES = [
+  process.env.ANP_PAGE,
+  'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas',
+  'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/precos-revenda-e-de-distribuicao-combustiveis/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas',
+  'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas',
+].filter(Boolean);
+const BASES_ARQ = [
+  'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/arquivos-precos/arquivos-lpc/',
+  'https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/arquivos-lpc/',
+];
 const UAS = [
   'Mozilla/5.0 (compatible; PrecoMapaBot/1.0; +https://precomapa.vercel.app)',
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -77,20 +85,23 @@ function filtrar(links) {
 }
 
 async function listarPelaPagina() {
-  for (let t = 0; t < 4; t++) {
-    try {
-      const r = await fetch(PAGE, { headers: { 'User-Agent': UAS[t % 2], 'Accept-Language': 'pt-BR,pt;q=0.9' } });
-      const html = await r.text();
-      const links = [...new Set([...html.matchAll(/href=["']([^"']+?\.xlsx[^"']*)["']/gi)].map((m) => new URL(m[1], PAGE).href))];
-      const achados = filtrar(links);
-      console.log(`Pagina, tentativa ${t + 1}: HTTP ${r.status}, server=${r.headers.get('server')}, ${html.length} bytes, ${links.length} links .xlsx, ${achados.length} resumo_semanal`);
-      if (achados.length) return achados;
-      if (links.length) console.log('  Links .xlsx vistos:', links.slice(0, 6).map((u) => u.split('/').pop()).join(' | '));
-      else console.log('  Inicio da resposta:', html.replace(/\s+/g, ' ').slice(0, 200));
-    } catch (e) {
-      console.log(`Pagina, tentativa ${t + 1}: erro ${e.message}`);
+  for (let t = 0; t < 2; t++) {
+    for (const page of PAGES) {
+      const nome = page.split('/').slice(-2).join('/');
+      try {
+        const r = await fetch(page, { headers: { 'User-Agent': UAS[t % 2], 'Accept-Language': 'pt-BR,pt;q=0.9' } });
+        const html = await r.text();
+        const links = [...new Set([...html.matchAll(/href=["']([^"']+?\.xlsx[^"']*)["']/gi)].map((m) => new URL(m[1], page).href))];
+        const achados = filtrar(links);
+        console.log(`Pagina ${nome}, tentativa ${t + 1}: HTTP ${r.status}, ${html.length} bytes, ${links.length} links .xlsx, ${achados.length} resumo_semanal`);
+        if (achados.length) return achados;
+        if (links.length) console.log('  Links .xlsx vistos:', links.slice(0, 6).map((u) => u.split('/').pop()).join(' | '));
+        else if (r.status !== 404) console.log('  Inicio da resposta:', html.replace(/\s+/g, ' ').slice(0, 200));
+      } catch (e) {
+        console.log(`Pagina ${nome}, tentativa ${t + 1}: erro ${e.message}`);
+      }
     }
-    await sleep(5000 * (t + 1));
+    await sleep(5000);
   }
   return [];
 }
@@ -107,10 +118,10 @@ async function listarPorData() {
     const nomes = [`${ymd(ini, '_')}-${ymd(fim, '_')}`, `${ymd(ini, '_')}_${ymd(fim, '-')}`, `${ymd(ini, '-')}_${ymd(fim, '-')}`];
     const anos = [...new Set([fim.getUTCFullYear(), ini.getUTCFullYear()])];
     let ok = false;
-    for (const ano of anos) {
+    for (const base of BASES_ARQ) for (const ano of anos) {
       for (const nome of nomes) {
         if (ok) break;
-        const u = `${BASE_ARQ}${ano}/resumo_semanal_lpc_${nome}.xlsx`;
+        const u = `${base}${ano}/resumo_semanal_lpc_${nome}.xlsx`;
         try {
           const r = await fetch(u, { headers: HEAD });
           if (!r.ok) continue;
@@ -223,4 +234,4 @@ if (GRAVAR) {
         message: 'Semana ate ' + ultimaSemana }) });
   } catch (e) { console.log('Aviso: nao consegui registrar em import_logs:', e.message); }
   writeFileSync('dados-status.json', JSON.stringify({ ultima_semana: ultimaSemana }) + '\n');
-        }
+               }

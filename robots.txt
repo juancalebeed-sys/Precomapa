@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /conta
+Disallow: /busca
+Disallow: /favoritos
+Disallow: /lista
+Disallow: /comparar
+
+Sitemap: https://precomapa.vercel.app/sitemap.xml

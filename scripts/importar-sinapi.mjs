@@ -19,6 +19,7 @@ const GRAVAR = process.env.GRAVAR === 'sim';
 const FORCAR = process.env.FORCAR === 'sim';
 const ZIPS = process.env.ZIPS_LOCAIS || '';     // pasta com ZIPs ja baixados (teste sem internet)
 const SAIDA_SQL = process.env.SAIDA_SQL || '';  // se definido, grava um arquivo .sql com os precos
+const SQL_MAX = Number(process.env.SQL_MAX || 6500); // tamanho maximo (bytes) de cada arquivo .sql
 const MIN_UF = Number(process.env.MIN_UF || 10); // minimo de UF para calcular a media nacional
 const SB = (() => { try { return new URL(process.env.SUPABASE_URL || '').origin; } catch { return ''; } })();
 const KEY = process.env.SUPABASE_SERVICE_KEY || '';
@@ -29,6 +30,19 @@ const INSUMOS = [
   { codigo: 1379, slug: 'cimento-cp2-32', desc: 'CIMENTO PORTLAND COMPOSTO CP II 32', unid: 'KG' },
   { codigo: 370, slug: 'areia-media', desc: 'AREIA MEDIA', unid: 'M3' },
   { codigo: 4721, slug: 'pedra-britada-1', desc: 'PEDRA BRITADA N. 1', unid: 'M3' },
+  { codigo: 43055, slug: 'aco-ca50-vergalhao', desc: 'ACO CA 50, 12,5 MM OU 16,0 MM, VERGALHAO', unid: 'KG' },
+  { codigo: 1106, slug: 'cal-hidratada-ch1', desc: 'CAL HIDRATADA CH I PARA ARGAMASSAS', unid: 'KG' },
+  { codigo: 366, slug: 'areia-fina', desc: 'AREIA FINA POSTO JAZIDA/FORNECEDOR (RETIRADO NA JAZIDA, SEM TRANSPORTE)', unid: 'M3' },
+  { codigo: 367, slug: 'areia-grossa', desc: 'AREIA GROSSA POSTO JAZIDA/FORNECEDOR (RETIRADO NA JAZIDA, SEM TRANSPORTE)', unid: 'M3' },
+  { codigo: 4718, slug: 'pedra-britada-2', desc: 'PEDRA BRITADA N. 2 (19 A 38 MM) POSTO PEDREIRA/FORNECEDOR, SEM FRETE', unid: 'M3' },
+  { codigo: 7271, slug: 'bloco-ceramico-8-furos', desc: 'BLOCO CERAMICO / TIJOLO VAZADO PARA ALVENARIA DE VEDACAO, 8 FUROS NA HORIZONTAL DE 9 X 19 X 19 CM (L X A X C)', unid: 'UN' },
+  { codigo: 1381, slug: 'argamassa-colante-ac1', desc: 'ARGAMASSA COLANTE AC I PARA CERAMICAS', unid: 'KG' },
+  { codigo: 43626, slug: 'massa-corrida-interna', desc: 'MASSA CORRIDA PARA SUPERFICIES DE AMBIENTES INTERNOS', unid: 'KG' },
+  { codigo: 7356, slug: 'tinta-latex-acrilica-premium', desc: 'TINTA LATEX ACRILICA PREMIUM, COR BRANCO FOSCO', unid: 'L' },
+  { codigo: 9836, slug: 'tubo-pvc-esgoto-100', desc: 'TUBO PVC SERIE NORMAL, DN 100 MM, PARA ESGOTO PREDIAL (NBR 5688)', unid: 'M' },
+  { codigo: 9868, slug: 'tubo-pvc-soldavel-25', desc: 'TUBO PVC, SOLDAVEL, DE 25 MM, AGUA FRIA (NBR 5648)', unid: 'M' },
+  { codigo: 34636, slug: 'caixa-dagua-1000l', desc: 'CAIXA D\'AGUA / RESERVATORIO EM POLIETILENO, 1000 LITROS, COM TAMPA', unid: 'UN' },
+  { codigo: 10420, slug: 'bacia-sanitaria-convencional', desc: 'BACIA SANITARIA (VASO) CONVENCIONAL, DE LOUCA BRANCA, SIFAO APARENTE, SAIDA VERTICAL (SEM ASSENTO)', unid: 'UN' },
 ];
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -138,30 +152,40 @@ function montar(mes, itens) {
   return out;
 }
 
-function gerarSQL(linhas) {
-  const v = linhas.map((r) => `  ('${r.slug}','${r.nivel}','${r.uf}','${r.tipo}',${r.valor},'${r.data}')`).join(',\n');
-  return `-- Historico SINAPI (gerado pelo importador). Rode no SQL Editor do Supabase.
--- Pre-requisitos: fonte "SINAPI" cadastrada e os 3 produtos criados no Catalogo.
+// Um arquivo .sql cobre um unico mes (todas as linhas tem a mesma data).
+function gerarSQL(linhas, parte, total) {
+  const mes = linhas[0].data;
+  const slugs = [...new Set(linhas.map((r) => r.slug))];
+  const v = linhas.map((r) => `  ('${r.slug}','${r.nivel}','${r.uf}',${r.valor})`).join(',\n');
+  return `-- SINAPI ${mes.slice(0, 7)}, parte ${parte} de ${total}. Limpe o editor antes de colar.
 insert into public.price_records
   (product_id, source_id, location_id, price_type, value, unit, collected_at, is_demo, period_start)
-select p.id, s.id, l.id, v.tipo, v.valor, 'R$/' || p.unit, v.data::date, false, v.data::date
+select p.id, s.id, l.id, case when v.nivel = 'pais' then 'calculado' else 'referencia' end, v.valor, 'R$/' || p.unit, date '${mes}', false, date '${mes}'
 from (values
 ${v}
-) as v(slug, nivel, uf, tipo, valor, data)
+) as v(slug, nivel, uf, valor)
 join public.products p on p.slug = v.slug
 join public.sources s on s.name = 'SINAPI'
 join public.locations l on l.level = v.nivel and (v.nivel = 'pais' or trim(l.uf) = v.uf)
 on conflict (product_id, source_id, location_id, price_type, collected_at)
 do update set value = excluded.value, unit = excluded.unit;
 
--- Conferencia: esperado 3 produtos, 28 linhas por mes.
-select p.slug, count(*) as linhas, min(r.collected_at) as de, max(r.collected_at) as ate
-from public.price_records r
-join public.products p on p.id = r.product_id
-join public.sources s on s.id = r.source_id
-where s.name = 'SINAPI'
-group by p.slug order by p.slug;
+-- Conferencia: esperado 28 linhas por produto neste mes.
+select p.slug, count(*) as linhas from public.price_records r join public.products p on p.id = r.product_id join public.sources s on s.id = r.source_id where s.name = 'SINAPI' and r.collected_at = date '${mes}' and p.slug in (${slugs.map((x) => `'${x}'`).join(',')}) group by p.slug order by p.slug;
 `;
+}
+
+// Divide as linhas de um mes em partes que cabem em SQL_MAX bytes (insumo por insumo).
+function dividir(linhas) {
+  const slugs = [...new Set(linhas.map((r) => r.slug))];
+  const partes = []; let atual = [];
+  for (const sl of slugs) {
+    const tent = [...atual, sl];
+    const tam = Buffer.byteLength(gerarSQL(linhas.filter((r) => tent.includes(r.slug)), 1, 1));
+    if (atual.length && tam > SQL_MAX) { partes.push(atual); atual = [sl]; } else atual = tent;
+  }
+  if (atual.length) partes.push(atual);
+  return partes.map((p) => linhas.filter((r) => p.includes(r.slug)));
 }
 
 console.log(GRAVAR ? 'MODO: GRAVAR' : 'MODO: TESTE (nada sera gravado)');
@@ -231,5 +255,20 @@ for (const mes of meses) {
   } catch (e) { console.log(`  ERRO: ${e.message}`); falhas.push(mes); }
 }
 
-if (SAIDA_SQL) { writeFileSync(SAIDA_SQL, gerarSQL(todas)); console.log(`\nSQL gerado: ${SAIDA_SQL} (${todas.length} linhas)`); }
+if (SAIDA_SQL) {
+  const base = SAIDA_SQL.replace(/\.sql$/, '');
+  const porMes = {};
+  for (const r of todas) (porMes[r.data] ||= []).push(r);
+  const datas = Object.keys(porMes).sort();
+  console.log('');
+  for (const d of datas) {
+    const partes = dividir(porMes[d]);
+    partes.forEach((p, i) => {
+      const f = `${base}${datas.length > 1 ? '-' + d.slice(0, 7) : ''}-${i + 1}.sql`;
+      const txt = gerarSQL(p, i + 1, partes.length);
+      writeFileSync(f, txt);
+      console.log(`SQL gerado: ${f} (${Buffer.byteLength(txt)} bytes, ${p.length} linhas, ${new Set(p.map((r) => r.slug)).size} insumos)`);
+    });
+  }
+}
 if (falhas.length) { console.log('\nMeses com erro:', falhas.join(', ')); process.exitCode = 1; }

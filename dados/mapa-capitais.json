@@ -1,27 +1,27 @@
 {
   "AC": {
     "capital": "Rio Branco",
-    "distribuidora": "Energisa AC"
+    "distribuidora": "EAC"
   },
   "AL": {
     "capital": "Maceio",
-    "distribuidora": "Equatorial AL"
+    "distribuidora": "EQUATORIAL AL"
   },
   "AM": {
     "capital": "Manaus",
-    "distribuidora": "Amazonas Energia"
+    "distribuidora": "Âmbar Amazonas"
   },
   "AP": {
     "capital": "Macapa",
-    "distribuidora": "CEA Equatorial"
+    "distribuidora": "CEA"
   },
   "BA": {
     "capital": "Salvador",
-    "distribuidora": "Neoenergia Coelba"
+    "distribuidora": "COELBA"
   },
   "CE": {
     "capital": "Fortaleza",
-    "distribuidora": "Enel CE"
+    "distribuidora": "ENEL CE"
   },
   "DF": {
     "capital": "Brasilia",
@@ -33,78 +33,78 @@
   },
   "GO": {
     "capital": "Goiania",
-    "distribuidora": "Equatorial GO"
+    "distribuidora": "EQUATORIAL GO"
   },
   "MA": {
     "capital": "Sao Luis",
-    "distribuidora": "Equatorial MA"
+    "distribuidora": "EQUATORIAL MA"
   },
   "MG": {
     "capital": "Belo Horizonte",
-    "distribuidora": "Cemig"
+    "distribuidora": "CEMIG-D"
   },
   "MS": {
     "capital": "Campo Grande",
-    "distribuidora": "Energisa MS"
+    "distribuidora": "EMS"
   },
   "MT": {
     "capital": "Cuiaba",
-    "distribuidora": "Energisa MT"
+    "distribuidora": "EMT"
   },
   "PA": {
     "capital": "Belem",
-    "distribuidora": "Equatorial PA"
+    "distribuidora": "EQUATORIAL PA"
   },
   "PB": {
     "capital": "Joao Pessoa",
-    "distribuidora": "Energisa PB"
+    "distribuidora": "EPB"
   },
   "PE": {
     "capital": "Recife",
-    "distribuidora": "Neoenergia Pernambuco"
+    "distribuidora": "Neoenergia PE"
   },
   "PI": {
     "capital": "Teresina",
-    "distribuidora": "Equatorial PI"
+    "distribuidora": "EQUATORIAL PI"
   },
   "PR": {
     "capital": "Curitiba",
-    "distribuidora": "Copel"
+    "distribuidora": "COPEL-DIS"
   },
   "RJ": {
     "capital": "Rio de Janeiro",
-    "distribuidora": "Light"
+    "distribuidora": "LIGHT SESA"
   },
   "RN": {
     "capital": "Natal",
-    "distribuidora": "Neoenergia Cosern"
+    "distribuidora": "COSERN"
   },
   "RO": {
     "capital": "Porto Velho",
-    "distribuidora": "Energisa RO"
+    "distribuidora": "ERO"
   },
   "RR": {
     "capital": "Boa Vista",
-    "distribuidora": "Roraima Energia"
+    "distribuidora": "Âmbar Roraima"
   },
   "RS": {
     "capital": "Porto Alegre",
-    "distribuidora": "CEEE Equatorial"
+    "distribuidora": "CEEE-D"
   },
   "SC": {
     "capital": "Florianopolis",
-    "distribuidora": "Celesc"
+    "distribuidora": "CELESC"
   },
   "SE": {
     "capital": "Aracaju",
-    "distribuidora": "Energisa SE"
+    "distribuidora": "ESE"
   },
   "SP": {
     "capital": "Sao Paulo",
-    "distribuidora": "Enel SP"
+    "distribuidora": "ELETROPAULO"
   },
   "TO": {
     "capital": "Palmas",
-    "distribuidora": "Energisa TO"
+    "distribuidora": "ETO"
   }
 }

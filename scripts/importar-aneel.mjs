@@ -46,7 +46,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 // Slug do produto de energia elétrica no Supabase (tabela products).
 // Exemplo de formato, NÃO é um valor confirmado: 'energia-eletrica-residencial-b1'.
 // Confirme o slug real no catálogo do Supabase e ajuste aqui.
-const PRODUTO_SLUG = 'PREENCHER — slug do produto de energia no Supabase';
+const PRODUTO_SLUG = 'energia-eletrica-residencial-b1';
 
 // Nome da fonte no Supabase (tabela sources). A fonte precisa existir.
 const FONTE_NOME = 'ANEEL';

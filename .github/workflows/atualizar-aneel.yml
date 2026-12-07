@@ -1,0 +1,51 @@
+# Atualizar preços ANEEL — RASCUNHO (não testado)
+# Copie para .github/workflows/atualizar-aneel.yml no repositório
+# somente depois de testar o importador no Termux e com GRAVAR=nao.
+#
+# Por que mensal e não todo dia: a tarifa da ANEEL é homologada e muda
+# poucas vezes por ano, não toda semana como o preço do combustível.
+# O agendamento abaixo roda no dia 15 de cada mês, às 12h UTC.
+# Se preferir rodar toda segunda-feira, troque o cron por '0 12 * * 1'.
+name: Atualizar precos ANEEL
+on:
+  schedule:
+    - cron: '0 12 15 * *'
+  workflow_dispatch:
+    inputs:
+      gravar:
+        description: 'Gravar no Supabase? (sim ou nao)'
+        default: 'nao'
+permissions:
+  contents: write
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Conferir o mapa de capitais
+        run: |
+          if [ ! -f dados/mapa-capitais.json ]; then
+            echo "Falta o arquivo dados/mapa-capitais.json."
+            echo "Gere esse arquivo a partir da saída do mapear-capitais"
+            echo "(veja o README em precomapa-automacao) e faça o commit dele."
+            exit 1
+          fi
+      - run: node scripts/importar-aneel.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          GRAVAR: ${{ github.event_name == 'schedule' && 'sim' || inputs.gravar }}
+          MAPA: dados/mapa-capitais.json
+      - name: Guardar status
+        run: |
+          if [ -n "$(git status --porcelain dados-status-aneel.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add dados-status-aneel.json
+            git commit -m "Atualiza status dos dados ANEEL"
+            git push
+          fi

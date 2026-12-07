@@ -194,6 +194,7 @@ function ehTarifaValida(l) {
     && norm(l.DscModalidadeTarifaria) === 'CONVENCIONAL'
     && norm(l.DscSubClasse) === 'RESIDENCIAL'
     && /APLICA/.test(norm(l.DscBaseTarifa))
+    && norm(l.DscDetalhe) === 'NAO SE APLICA'
     && iso(l.DatInicioVigencia) && iso(l.DatInicioVigencia) <= hoje
     && hoje <= (iso(l.DatFimVigencia) || '9999');
 }

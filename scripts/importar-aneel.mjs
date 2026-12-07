@@ -310,7 +310,7 @@ for (const [uf, capital] of CAPITAIS) {
     price_type: 'calculado',
     value: tarifa.valor,
     unit: 'R$/' + produtos[PRODUTO_SLUG].unit,
-    collected_at: tarifa.fim || hoje,
+    collected_at: hoje,
     is_demo: false,
     period_start: tarifa.inicio || hoje,
     sample_size: null,

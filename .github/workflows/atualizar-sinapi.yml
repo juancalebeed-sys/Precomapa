@@ -1,0 +1,52 @@
+# Atualizar preços SINAPI — RASCUNHO (não testado)
+# Copie para .github/workflows/atualizar-sinapi.yml no repositório
+# somente depois de testar o importador no Termux e com GRAVAR=nao.
+# Este arquivo SUBSTITUI a versão atual do repositório. O que muda:
+#   - passa a usar scripts/importar-sinapi-20.mjs (20 insumos, não 3);
+#   - o agendamento CONTINUA DESLIGADO de propósito: a Caixa bloqueia o
+#     download automático (302 em loop). O workflow tenta baixar, e se
+#     for bloqueado o script para com uma mensagem clara, sem fingir
+#     sucesso. O caminho que funciona continua sendo baixar o zip no
+#     Chrome e rodar no Termux (veja o README em precomapa-automacao).
+#   - aceita um zip já baixado: faça upload do zip para a pasta
+#     zips/ do repositório (ou passe o caminho em ZIP_ARQUIVO) e rode
+#     manualmente com gravar=sim. Não faça commit de zip grande sem
+#     necessidade — prefira o Termux para o mês corrente.
+name: Atualizar precos SINAPI
+on:
+  # Agendamento desativado: a Caixa bloqueia o download automatico (302 em laco).
+  # Rotina mensal: baixar o zip no Chrome e rodar no Termux.
+  workflow_dispatch:
+    inputs:
+      gravar:
+        description: 'Gravar no Supabase? (sim ou nao)'
+        default: 'nao'
+      meses:
+        description: 'Meses AAAA-MM separados por virgula (vazio = ultimos 3)'
+        default: ''
+      forcar:
+        description: 'Reimportar mesmo se o mes ja existir? (sim ou nao)'
+        default: 'nao'
+      zip_arquivo:
+        description: 'Caminho de um zip ja baixado no repositorio (vazio = tentar baixar da Caixa)'
+        default: ''
+permissions:
+  contents: read
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install xlsx@0.18.5 --no-save
+      - run: node scripts/importar-sinapi-20.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          GRAVAR: ${{ inputs.gravar }}
+          MESES: ${{ inputs.meses }}
+          FORCAR: ${{ inputs.forcar }}
+          ZIP_ARQUIVO: ${{ inputs.zip_arquivo }}

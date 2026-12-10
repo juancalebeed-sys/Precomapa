@@ -1,0 +1,45 @@
+# Atualizar tarifas aéreas ANAC
+# Copie para .github/workflows/atualizar-anac.yml no repositório somente
+# depois de testar o importador com GRAVAR=nao (o teste de 10/12/2026 já
+# validou o download e os valores de outubro/2026).
+#
+# Por que dia 15: a ANAC não tem dia fixo de divulgação — setembro/2026
+# saiu em 21/10/2026 (3 semanas) e outubro/2026 só em 04/12/2026
+# (5 semanas). Dia 15 é um meio-termo: se o mês ainda não saiu, o script
+# avisa "Ainda não publicado" e sai sem erro e sem gravar nada; aí é só
+# rodar de novo manualmente na semana seguinte. O lembrete de agenda
+# ("ANAC: verificar tarifas do mês anterior", dia 15 às 9h) cobre isso.
+# O workflow roda às 12h UTC (9h em Recife), como o da ANEEL.
+name: Atualizar tarifas ANAC
+on:
+  schedule:
+    - cron: '0 12 15 * *'
+  workflow_dispatch:
+    inputs:
+      gravar:
+        description: 'Gravar no Supabase? (sim ou nao)'
+        default: 'nao'
+      meses:
+        description: 'Meses AAAA-MM separados por virgula (vazio = mes anterior)'
+        default: ''
+      forcar:
+        description: 'Reimportar mesmo se o mes ja existir? (sim ou nao)'
+        default: 'nao'
+permissions:
+  contents: read
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/importar-anac.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          GRAVAR: ${{ github.event_name == 'schedule' && 'sim' || inputs.gravar }}
+          MESES: ${{ inputs.meses }}
+          FORCAR: ${{ inputs.forcar }}
